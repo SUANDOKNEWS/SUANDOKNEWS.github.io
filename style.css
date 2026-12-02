@@ -40,6 +40,10 @@
     box-sizing: border-box;
 }
 
+html {
+    scroll-behavior: smooth;
+}
+
 body {
     font-family: 'Sarabun', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #6B8DD6 100%);
@@ -176,6 +180,7 @@ body {
 
 .info-content {
     flex: 1;
+    min-width: 0;
 }
 
 .info-content label {
@@ -501,6 +506,12 @@ body {
     box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
 }
 
+#submitButton:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+    transform: none;
+}
+
 #resetButton {
     background: var(--white);
     color: var(--gray-600);
@@ -792,3 +803,359 @@ body {
         font-size: 0.8rem;
     }
 }
+
+/* ============= LOCATION PICKER (MPEWS-STYLE) ============= */
+.modal-open {
+    overflow: hidden;
+}
+
+.sr-only-select {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+    pointer-events: none !important;
+}
+
+.location-picker-btn {
+    width: 100%;
+    min-height: 48px;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    font-family: inherit;
+    background: var(--white);
+    border: 2px solid var(--gray-200);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
+}
+
+.location-picker-btn:hover {
+    border-color: var(--primary-light);
+    background: #fcfdff;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.08);
+}
+
+.location-picker-btn:active {
+    transform: scale(0.99);
+}
+
+.location-picker-btn:focus-visible {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.location-picker-btn.has-value {
+    border-color: #bfdbfe;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+}
+
+.lp-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.lp-unit-tag {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: #eff6ff;
+    color: var(--primary-dark);
+    line-height: 1.35;
+}
+
+.lp-unit-tag[hidden] {
+    display: none;
+}
+
+.lp-value {
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: var(--gray-800);
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lp-value.is-placeholder {
+    font-weight: 500;
+    color: var(--gray-400);
+}
+
+.lp-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--gray-100);
+    color: var(--gray-600);
+    font-size: 0.82rem;
+    font-weight: 700;
+    flex-shrink: 0;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.location-picker-btn:hover .lp-action {
+    background: #dbeafe;
+    color: var(--primary-dark);
+}
+
+/* Location Picker Modal */
+.location-picker-modal {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 16px;
+    z-index: 1200;
+    background: rgba(15, 23, 42, 0.5);
+    backdrop-filter: blur(6px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.location-picker-content {
+    width: min(100%, 640px);
+    max-height: min(88vh, 760px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 20px;
+    border: 1px solid #e2e8f0;
+    background: var(--white);
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24);
+}
+
+.location-picker-top {
+    padding: 20px 22px 16px;
+    background: var(--white);
+    border-bottom: 1px solid #f1f5f9;
+    flex-shrink: 0;
+}
+
+.location-picker-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 14px;
+}
+
+.location-picker-header h2 {
+    font-size: clamp(1.1rem, 2.5vw, 1.35rem);
+    font-weight: 700;
+    color: var(--gray-900);
+    margin: 0;
+}
+
+.location-picker-subtitle {
+    margin-top: 2px;
+    font-size: 0.88rem;
+    color: var(--gray-500);
+    font-weight: 500;
+}
+
+.modal-close {
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    min-height: 42px;
+    font-size: 1.65rem;
+    line-height: 1;
+    font-weight: 700;
+    background: var(--gray-100);
+    color: var(--gray-700);
+    border: 1.5px solid var(--gray-200);
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+    padding: 0;
+}
+
+.modal-close:hover {
+    background: var(--danger);
+    color: var(--white);
+    border-color: var(--danger);
+    transform: scale(1.06);
+}
+
+.location-search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.location-search-icon {
+    position: absolute;
+    left: 14px;
+    color: var(--gray-400);
+    pointer-events: none;
+}
+
+.location-search-input {
+    width: 100%;
+    padding: 11px 16px 11px 42px;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 12px;
+    background: #f8fafc;
+    font-family: inherit;
+    font-size: max(16px, 0.96rem);
+    color: var(--gray-900);
+    transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.location-search-input:focus {
+    outline: none;
+    border-color: var(--primary);
+    background: var(--white);
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.1);
+}
+
+.location-picker-list {
+    padding: 16px 22px 24px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    background: #fafcff;
+}
+
+.picker-unit-group {
+    background: var(--white);
+    border: 1px solid #eef2f7;
+    border-radius: 14px;
+    padding: 14px 16px 16px;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+}
+
+.picker-unit-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.picker-unit-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.picker-unit-title {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--gray-700);
+}
+
+.picker-room-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.picker-room-btn {
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: 1.5px solid #e2e8f0;
+    background: #f8fafc;
+    color: var(--gray-800);
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.picker-room-btn:hover {
+    border-color: #93c5fd;
+    background: #eff6ff;
+    color: var(--primary-dark);
+}
+
+.picker-room-btn:active {
+    transform: scale(0.97);
+}
+
+.picker-room-btn.is-selected {
+    border-color: var(--primary-dark);
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+    color: var(--white);
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+}
+
+.picker-check {
+    font-size: 0.85rem;
+    font-weight: 900;
+}
+
+.picker-empty {
+    text-align: center;
+    padding: 36px 16px;
+    color: var(--gray-500);
+    font-weight: 600;
+}
+
+@media (max-width: 640px) {
+    .lp-action-label {
+        display: none;
+    }
+
+    .lp-action {
+        padding: 6px;
+    }
+
+    .location-picker-modal {
+        align-items: flex-end;
+        padding: 8px;
+    }
+
+    .location-picker-content {
+        width: 100%;
+        max-height: calc(100dvh - 16px);
+        border-radius: 18px 18px 12px 12px;
+    }
+
+    .location-picker-top {
+        padding: 16px 16px 12px;
+    }
+
+    .location-picker-list {
+        padding: 12px 16px 20px;
+    }
+
+    .picker-room-btn {
+        min-height: 46px;
+        padding: 10px 14px;
+    }
+            }
