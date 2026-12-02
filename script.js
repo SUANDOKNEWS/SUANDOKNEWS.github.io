@@ -1,5 +1,5 @@
 // SUANDOK NEWS - National Early Warning Score Script
-// Modern, Enhanced Version (v5.0 - Correct Entry IDs)
+// Modern, Enhanced Version (v6.0 - MPEWS Location Picker & Persistent Room Flow)
 
 // ตัวแปรเก็บคะแนนของแต่ละหมวด
 let scores = {
@@ -14,6 +14,183 @@ let scores = {
 
 // ตัวแปรเก็บว่าเลือก scale ไหนอยู่
 let selectedOxygenScale = null;
+
+// สถานะการบันทึกและสถานที่ประเมินล่าสุด (คงค่าไว้ใน localStorage)
+let isSavingRecord = false;
+let selectedLocation = '';
+let selectedLocationOther = '';
+const ROOM_PREFERENCES_KEY = 'newsRoomPreferences';
+
+// รายการหน่วยตรวจและห้องตรวจตาม MPEWS (14 หน่วยตรวจ)
+const LOCATION_UNITS = [
+    { unit: 'หน่วยที่ 1', color: '#4f46e5', rooms: ['OPD 1', 'OPD 10', 'Telemedicine'] },
+    { unit: 'หน่วยที่ 2', color: '#2563eb', rooms: ['OPD 3', 'OPD 4', 'ODS'] },
+    { unit: 'หน่วยที่ 3', color: '#0284c7', rooms: ['OPD 6', 'OPD 7', 'Retina'] },
+    { unit: 'หน่วยที่ 4', color: '#0d9488', rooms: ['OPD 9', 'OPD 21', 'PCU', 'OPD เฉพาะทางนอกเวลา', 'NCDs'] },
+    { unit: 'หน่วยที่ 5', color: '#16a34a', rooms: ['OPD 22', 'OPD 23', 'OPD 26'] },
+    { unit: 'หน่วยที่ 6', color: '#65a30d', rooms: ['OPD 101', 'รังสีรักษา', 'Ostomy'] },
+    { unit: 'หน่วยที่ 7', color: '#ca8a04', rooms: ['EID complex'] },
+    { unit: 'หน่วยที่ 8', color: '#d97706', rooms: ['OPD 27', 'OPD 28', 'OPD 29'] },
+    { unit: 'หน่วยผ่าตัดเล็ก', color: '#ea580c', rooms: ['OR Minor ชั้น 3', 'OR Minor ชั้น 10', 'OPD 2'] },
+    { unit: 'ฉุกเฉิน', color: '#dc2626', rooms: ['ER', 'OPD นอกเวลา'] },
+    { unit: 'สังเกตอาการ', color: '#e11d48', rooms: ['หอผู้ป่วยสังเกตอาการ'] },
+    { unit: 'เคมีบำบัด', color: '#7c3aed', rooms: ['ห้องให้ยาเคมีบำบัด', 'OPD 24', 'OPD 110', 'EKG'] },
+    { unit: 'บริการแพทย์ฉุกเฉิน', color: '#c026d3', rooms: ['EMS', 'Refer', 'Injection Room', 'Dressing Room', 'CSC', 'จุด Triage'] },
+    { unit: 'อื่นๆ', color: '#64748b', rooms: ['อื่นๆ'] }
+];
+
+function findUnitByRoom(roomName) {
+    if (!roomName) return null;
+    return LOCATION_UNITS.find(group => group.rooms.includes(roomName)) || null;
+}
+
+function updateLocationTrigger() {
+    const btn = document.getElementById('location-picker-trigger');
+    const unitEl = document.getElementById('location-trigger-unit');
+    const textEl = document.getElementById('location-trigger-text');
+    const actionEl = document.getElementById('location-trigger-action');
+    if (!btn || !unitEl || !textEl || !actionEl) return;
+
+    if (selectedLocation) {
+        const group = findUnitByRoom(selectedLocation);
+        btn.classList.add('has-value');
+        textEl.textContent = selectedLocation;
+        textEl.classList.remove('is-placeholder');
+        actionEl.textContent = 'เปลี่ยน';
+        if (group) {
+            unitEl.textContent = group.unit;
+            unitEl.hidden = false;
+        } else {
+            unitEl.hidden = true;
+        }
+    } else {
+        btn.classList.remove('has-value');
+        textEl.textContent = 'แตะเพื่อเลือกห้องตรวจ / หน่วยตรวจ';
+        textEl.classList.add('is-placeholder');
+        actionEl.textContent = 'เลือก';
+        unitEl.hidden = true;
+    }
+}
+
+function saveRoomPreferences() {
+    try {
+        localStorage.setItem(ROOM_PREFERENCES_KEY, JSON.stringify({
+            location: selectedLocation,
+            locationOther: selectedLocationOther
+        }));
+    } catch (error) {
+        console.warn('Unable to save room preferences:', error);
+    }
+}
+
+function restoreRoomPreferences() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(ROOM_PREFERENCES_KEY) || '{}');
+        selectedLocation = saved.location || '';
+        selectedLocationOther = saved.locationOther || '';
+    } catch (error) {
+        console.warn('Unable to restore room preferences:', error);
+    }
+
+    const selectEl = document.getElementById('location-select');
+    const otherEl = document.getElementById('locationOtherInput');
+    if (selectEl) selectEl.value = selectedLocation;
+    if (otherEl) {
+        otherEl.value = selectedLocationOther;
+        otherEl.style.display = selectedLocation === 'อื่นๆ' ? 'block' : 'none';
+    }
+    updateLocationTrigger();
+}
+
+function applyLocationSelection(value) {
+    const selectEl = document.getElementById('location-select');
+    const otherEl = document.getElementById('locationOtherInput');
+
+    selectedLocation = value;
+    if (value !== 'อื่นๆ') {
+        selectedLocationOther = '';
+        if (otherEl) otherEl.value = '';
+    }
+
+    if (selectEl) selectEl.value = value;
+    if (otherEl) {
+        otherEl.style.display = value === 'อื่นๆ' ? 'block' : 'none';
+        if (value === 'อื่นๆ') setTimeout(() => otherEl.focus(), 60);
+    }
+
+    updateLocationTrigger();
+    saveRoomPreferences();
+}
+
+function getEffectiveLocationValue() {
+    if (!selectedLocation) return '-';
+    if (selectedLocation === 'อื่นๆ') {
+        const customText = (selectedLocationOther || '').trim();
+        return customText ? `อื่นๆ: ${customText}` : 'อื่นๆ';
+    }
+    return selectedLocation;
+}
+
+function renderLocationPicker(query = '') {
+    const list = document.getElementById('location-picker-list');
+    if (!list) return;
+    const normalized = query.trim().toLowerCase();
+
+    const filteredGroups = LOCATION_UNITS.map(group => {
+        const unitMatch = group.unit.toLowerCase().includes(normalized);
+        const rooms = normalized && !unitMatch
+            ? group.rooms.filter(room => room.toLowerCase().includes(normalized))
+            : group.rooms;
+        return { ...group, rooms };
+    }).filter(group => group.rooms.length > 0);
+
+    if (filteredGroups.length === 0) {
+        list.innerHTML = '<div class="picker-empty">ไม่พบห้องตรวจที่ค้นหา</div>';
+        return;
+    }
+
+    list.innerHTML = filteredGroups.map(group => `
+        <div class="picker-unit-group">
+            <div class="picker-unit-header">
+                <span class="picker-unit-dot" style="background: ${group.color};"></span>
+                <span class="picker-unit-title">${group.unit}</span>
+            </div>
+            <div class="picker-room-grid">
+                ${group.rooms.map(room => {
+                    const isSelected = room === selectedLocation;
+                    return `<button type="button" class="picker-room-btn${isSelected ? ' is-selected' : ''}" data-room="${room.replace(/"/g, '&quot;')}">${isSelected ? '<span class="picker-check">✓</span>' : ''}${room}</button>`;
+                }).join('')}
+            </div>
+        </div>
+    `).join('');
+
+    list.querySelectorAll('.picker-room-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            applyLocationSelection(btn.dataset.room);
+            closeLocationPicker();
+        });
+    });
+}
+
+function openLocationPicker() {
+    const modal = document.getElementById('location-picker-modal');
+    const searchInput = document.getElementById('location-search-input');
+    if (!modal) return;
+
+    if (searchInput) searchInput.value = '';
+    renderLocationPicker('');
+    modal.style.display = 'flex';
+    modal.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('modal-open');
+}
+
+function closeLocationPicker() {
+    const modal = document.getElementById('location-picker-modal');
+    if (!modal) return;
+    modal.style.display = 'none';
+    modal.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('modal-open');
+}
 
 // ฟังก์ชันเลือกตัวเลือกและกำหนดคะแนน (พร้อม Toggle Selection)
 function selectOption(category, value, button) {
@@ -180,8 +357,11 @@ function sendToGoogleForm(stats) {
 
 // ฟังก์ชันบันทึกสถิติ
 function saveStatistics() {
-    const locationValue = document.getElementById("locationInput").value || "-";
-    const hnValue = document.getElementById("hnInput").value || "-";
+    if (isSavingRecord) return;
+
+    const locationValue = getEffectiveLocationValue();
+    const hnInput = document.getElementById("hnInput");
+    const hnValue = (hnInput ? hnInput.value.trim() : "") || "-";
     const totalScore = Object.values(scores).reduce((a, b) => a + b, 0);
     const currentDate = new Date();
     const timeString = currentDate.toLocaleString('th-TH', {
@@ -199,22 +379,40 @@ function saveStatistics() {
         time: timeString,
         id: Date.now()
     };
-    
-    // เรียกใช้ฟังก์ชันส่งข้อมูล
-    sendToGoogleForm(stats).then(() => {
+
+    isSavingRecord = true;
+    const submitBtn = document.getElementById('submitButton');
+    const originalBtnHtml = submitBtn ? submitBtn.innerHTML : '';
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'กำลังบันทึก...';
+    }
+
+    const finishAfterSave = (toastMessage) => {
         let allStats = JSON.parse(localStorage.getItem("newsStatistics")) || [];
         allStats.push(stats);
         localStorage.setItem("newsStatistics", JSON.stringify(allStats));
 
         updateStatisticsTable();
-        showToast("บันทึกคะแนนเรียบร้อยแล้ว");
+        showToast(toastMessage);
+
+        isSavingRecord = false;
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalBtnHtml;
+        }
+
+        // รีเซ็ตคะแนนและ HN เพื่อประเมินเคสถัดไปทันที โดยคงสถานที่ที่เลือกล่าสุดไว้ แล้วเลื่อนกลับด้านบนอัตโนมัติ
+        resetScores(false);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    // เรียกใช้ฟังก์ชันส่งข้อมูลไปยัง Google Form (Google Sheet เดิม)
+    sendToGoogleForm(stats).then(() => {
+        finishAfterSave("บันทึกคะแนนเรียบร้อยแล้ว");
     }).catch(err => {
-        console.error("Online submission failed, saving locally only");
-        let allStats = JSON.parse(localStorage.getItem("newsStatistics")) || [];
-        allStats.push(stats);
-        localStorage.setItem("newsStatistics", JSON.stringify(allStats));
-        updateStatisticsTable();
-        showToast("บันทึกในเครื่องเรียบร้อย (ออฟไลน์)");
+        console.error("Online submission failed, saving locally only", err);
+        finishAfterSave("บันทึกในเครื่องเรียบร้อย (ออฟไลน์)");
     });
 }
 
@@ -435,7 +633,7 @@ function updateAdvice(score, redCategories) {
     adviceElement.innerHTML = advice + (hasRedScore ? redScoreText : "");
 }
 
-function resetScores() {
+function resetScores(shouldScroll = false) {
     scores = {
         respiratory: 0,
         oxygen: 0,
@@ -453,8 +651,18 @@ function resetScores() {
         button.classList.remove('selected');
     });
     
-    document.getElementById('locationInput').value = '';
-    document.getElementById('hnInput').value = '';
+    // คงสถานที่ที่เลือกล่าสุดไว้เหมือน MPEWS ไม่ต้องกดเลือกซ้ำหลายรอบ
+    const selectEl = document.getElementById('location-select');
+    const otherEl = document.getElementById('locationOtherInput');
+    if (selectEl) selectEl.value = selectedLocation;
+    if (otherEl) {
+        otherEl.value = selectedLocationOther;
+        otherEl.style.display = selectedLocation === 'อื่นๆ' ? 'block' : 'none';
+    }
+    updateLocationTrigger();
+
+    const hnEl = document.getElementById('hnInput');
+    if (hnEl) hnEl.value = '';
     
     updateScore();
     
@@ -462,20 +670,60 @@ function resetScores() {
     adviceElement.innerHTML = '';
     adviceElement.style.background = '#f9fafb';
     adviceElement.style.borderLeft = 'none';
+
+    if (shouldScroll) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
 }
 
 document.addEventListener('DOMContentLoaded', function() {
-    console.log('SUANDOK NEWS v5.0 loaded (Corrected Entry IDs)');
-    resetScores();
+    console.log('SUANDOK NEWS v6.0 loaded (MPEWS Location Picker & Persistent Room Flow)');
+    restoreRoomPreferences();
+    resetScores(false);
     updateStatisticsTable();
+
+    const pickerTrigger = document.getElementById('location-picker-trigger');
+    const pickerClose = document.getElementById('location-picker-close');
+    const pickerModal = document.getElementById('location-picker-modal');
+    const searchInput = document.getElementById('location-search-input');
+    const selectEl = document.getElementById('location-select');
+    const otherEl = document.getElementById('locationOtherInput');
+
+    if (pickerTrigger) pickerTrigger.addEventListener('click', openLocationPicker);
+    if (pickerClose) pickerClose.addEventListener('click', closeLocationPicker);
+    if (pickerModal) {
+        pickerModal.addEventListener('click', (e) => {
+            if (e.target.id === 'location-picker-modal') closeLocationPicker();
+        });
+    }
+    if (searchInput) {
+        searchInput.addEventListener('input', (e) => renderLocationPicker(e.target.value));
+    }
+    if (selectEl) {
+        selectEl.addEventListener('change', (e) => applyLocationSelection(e.target.value));
+    }
+    if (otherEl) {
+        otherEl.addEventListener('input', (e) => {
+            selectedLocationOther = e.target.value;
+            saveRoomPreferences();
+        });
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && pickerModal && pickerModal.style.display === 'flex') {
+            closeLocationPicker();
+        }
+    });
     
-    const inputs = document.querySelectorAll('input[type="text"]');
+    const inputs = document.querySelectorAll('.info-card input[type="text"]');
     inputs.forEach(input => {
         input.addEventListener('focus', function() {
-            this.parentElement.parentElement.style.transform = 'scale(1.02)';
+            const card = this.closest('.info-card');
+            if (card) card.style.transform = 'scale(1.02)';
         });
         input.addEventListener('blur', function() {
-            this.parentElement.parentElement.style.transform = 'scale(1)';
+            const card = this.closest('.info-card');
+            if (card) card.style.transform = 'scale(1)';
         });
     });
 });
