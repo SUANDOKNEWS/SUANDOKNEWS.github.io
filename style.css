@@ -729,6 +729,28 @@ body {
     color: var(--gray-500);
 }
 
+.admin-dashboard-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 8px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--gray-500);
+    background: var(--white);
+    border: 1px solid var(--gray-200);
+    text-decoration: none;
+    transition: all 0.2s ease;
+}
+
+.admin-dashboard-link:hover {
+    color: var(--primary);
+    border-color: var(--primary-light);
+    background: #eff6ff;
+}
+
 /* Responsive Design */
 @media (max-width: 768px) {
     .page-wrapper {
@@ -1158,4 +1180,4 @@ body {
         min-height: 46px;
         padding: 10px 14px;
     }
-}
+    }
